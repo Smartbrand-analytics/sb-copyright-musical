@@ -1,0 +1,56 @@
+{
+  "nombreWorkflow": "sb · Música IA · validación",
+  "webhook": {
+    "ruta": "musica-validacion",
+    "token": "pWi4pOuV_9b0MkMGglMx0cKd"
+  },
+  "monday": {
+    "boardId": 1846430094,
+    "nombreTablero": "Editorial Planeta // Content Hub",
+    "columnas": {
+      "musica": {
+        "titulo": "Música IA",
+        "id": ""
+      },
+      "validacion": {
+        "titulo": "Validación música",
+        "id": ""
+      },
+      "etiquetaIA": {
+        "titulo": "Etiqueta IA puesta",
+        "id": ""
+      }
+    },
+    "etiquetas": {
+      "validando": "Validando",
+      "ok": "OK",
+      "bloqueada": "Bloqueada",
+      "error": "Error"
+    }
+  },
+  "acrcloud": {
+    "host": "https://api-eu-west-1.acrcloud.com",
+    "containerId": "",
+    "umbralGrabacion": 0,
+    "umbralMelodia": 0
+  },
+  "espera": {
+    "segundos": 20,
+    "maxIntentos": 15
+  },
+  "audio": {
+    "extensiones": [
+      "mp3",
+      "wav",
+      "m4a",
+      "aac",
+      "ogg",
+      "flac",
+      "aif",
+      "aiff"
+    ]
+  },
+  "aviso": {
+    "canal": "#avisos-n8n"
+  }
+}

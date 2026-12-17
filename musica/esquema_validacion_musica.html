@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control de copyright musical en las piezas de redes</title>
+<meta name="claude:search" content="Página de propuesta con un diagrama de flujo: cómo se comprueba con ACRCloud si la música de cada pieza de redes sociales coincide con música registrada, con tres caminos de entrada (pista generada con IA, vídeo final en Bunny, publicación detectada por Zernio), un filtro para no analizar dos veces, una regla de decisión y el resultado en Monday y Discord. Debajo, tres tarjetas: qué cubre cada camino, qué hace falta y la fase siguiente. Propuesta de automatización en n8n para enseñar a un equipo de social media.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink:#101820; --ink2:#4E545C; --ink3:#858A91; --brd:#E6E7EA; --bg:#F4F4F5; --card:#FFFFFF;
+    --acc:#3B3FDB; --acc-soft:#ECECFC; --ok:#1E7A5A; --no:#AD0B32; --err:#B45309; --rev:#6B7280;
+    --a:#3B3FDB; --b:#0E7C86; --c:#B45309;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); font-family: Montserrat, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .mono { font-family: "JetBrains Mono", monospace; }
+  header { background: var(--ink); color: #fff; }
+  header .in { max-width: 1240px; margin: 0 auto; padding: 44px 32px 40px; }
+  .kicker { font-family: "JetBrains Mono", monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #B9BEC6; margin: 0 0 14px; display:flex; gap: 14px; align-items:center; }
+  .kicker .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); display:inline-block; }
+  h1 { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 12px; line-height: 1.1; max-width: 900px; }
+  .lead { font-size: 16px; line-height: 1.55; color: #D4D7DC; margin: 0; max-width: 820px; }
+  .lead b { color: #fff; font-weight: 700; }
+  main { max-width: 1240px; margin: 0 auto; padding: 28px 32px 56px; }
+  .panel { background: var(--card); border: 1px solid var(--brd); border-radius: 18px; padding: 26px 26px 18px; box-shadow: 0 10px 30px rgba(16,24,32,.06); }
+  figure { margin: 0; }
+  svg { max-width: 100%; height: auto; display:block; font-family: Montserrat, system-ui, sans-serif; }
+  figcaption { font-size: 13px; color: var(--ink3); margin-top: 14px; display:flex; gap: 18px; flex-wrap: wrap; align-items:center; }
+  figcaption .leg { display:inline-flex; align-items:center; gap:7px; }
+  figcaption .sw { width: 12px; height: 12px; border-radius: 3px; display:inline-block; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 18px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } h1 { font-size: 26px; } }
+  .card { background: var(--card); border: 1px solid var(--brd); border-radius: 16px; padding: 20px 22px; box-shadow: 0 6px 18px rgba(16,24,32,.04); }
+  .card .n { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--ink3); text-transform: uppercase; margin: 0 0 6px; }
+  .card h2 { font-size: 17px; font-weight: 700; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .card ul { margin: 0; padding-left: 0; list-style: none; font-size: 14px; line-height: 1.5; }
+  .card li { margin: 0 0 10px; padding-left: 14px; position: relative; color: var(--ink2); }
+  .card li::before { content:""; position:absolute; left:0; top: 9px; width: 5px; height: 5px; border-radius: 50%; background: var(--acc); }
+  .card li b { color: var(--ink); font-weight: 600; }
+  .card code { font-family: "JetBrains Mono", monospace; font-size: 12px; background: var(--bg); padding: 1px 6px; border-radius: 5px; }
+  .pill { display:inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; color:#fff; vertical-align: 1px; }
+  .p-rev { background: var(--rev); }
+  .path { display:inline-block; width: 20px; height: 20px; border-radius: 6px; color:#fff; font-size: 11px; font-weight: 800; text-align:center; line-height: 20px; margin-right: 6px; vertical-align: -3px; }
+  .pa { background: var(--a); } .pb { background: var(--b); } .pc { background: var(--c); }
+  footer { margin-top: 26px; font-size: 12px; color: var(--ink3); display:flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="in">
+    <p class="kicker"><span class="dot"></span>Smartbrand · Automatización n8n · Propuesta 16-12-2026</p>
+    <h1>Control de copyright musical en las piezas de redes</h1>
+    <p class="lead"><b>Una pasada por pieza.</b> Cada pieza se comprueba una sola vez contra la base de ACRCloud, en el primer punto donde hay audio y aún no tiene OK: antes de publicar si tenemos el archivo, y después si se publicó desde la app.</p>
+  </div>
+</header>
+
+<main>
+  <div class="panel">
+    <figure>
+      <svg viewBox="0 0 1180 600" role="img" aria-label="Tres caminos de entrada (pista generada con IA, vídeo final en Bunny, publicación detectada por Zernio) llevan a ACRCloud; los dos últimos solo si la pieza no tiene ya un OK. ACRCloud devuelve coincidencias, una regla las convierte en OK, Bloqueada o Error, y el resultado se escribe en Monday y, si bloquea o falla, se avisa en Discord.">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#9AA0A8"/>
+          </marker>
+          <marker id="arrAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#3B3FDB"/>
+          </marker>
+        </defs>
+
+        <!-- Cabeceras de columna -->
+        <g font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#858A91" letter-spacing="1.5">
+          <text x="140" y="26" text-anchor="middle">01 · ENTRADA</text>
+          <text x="400" y="26" text-anchor="middle">02 · FILTRO</text>
+          <text x="615" y="26" text-anchor="middle">03 · ANÁLISIS</text>
+          <text x="850" y="26" text-anchor="middle">04 · REGLA</text>
+          <text x="1085" y="26" text-anchor="middle">05 · RESULTADO</text>
+        </g>
+        <line x1="20" y1="40" x2="1160" y2="40" stroke="#E6E7EA"/>
+
+        <!-- Flechas (debajo de las cajas) -->
+        <g fill="none" stroke="#9AA0A8" stroke-width="1.6">
+          <path d="M260,118 L478,118 L478,236 L515,236" marker-end="url(#arr)"/>
+          <line x1="260" y1="262" x2="328" y2="262" marker-end="url(#arr)"/>
+          <line x1="472" y1="262" x2="515" y2="262" marker-end="url(#arr)"/>
+          <line x1="400" y1="292" x2="400" y2="326" marker-end="url(#arr)"/>
+          <line x1="260" y1="452" x2="328" y2="452" marker-end="url(#arr)"/>
+          <path d="M472,452 L492,452 L492,296 L515,296" marker-end="url(#arr)"/>
+          <line x1="400" y1="482" x2="400" y2="516" marker-end="url(#arr)"/>
+          <path d="M965,236 L978,236 L978,198 L990,198" marker-end="url(#arr)"/>
+          <path d="M965,300 L978,300 L978,338 L990,338" marker-end="url(#arr)"/>
+        </g>
+        <line x1="715" y1="266" x2="745" y2="266" stroke="#3B3FDB" stroke-width="2" marker-end="url(#arrAcc)"/>
+
+        <!-- Etiquetas de flecha -->
+        <g font-size="11" fill="#858A91">
+          <text x="290" y="110">siempre, antes de montar la pieza</text>
+          <text x="486" y="256">no</text>
+          <text x="498" y="380">no</text>
+          <text x="408" y="313">sí</text>
+          <text x="408" y="503">sí</text>
+          <text x="400" y="346" text-anchor="middle">No se vuelve a analizar</text>
+          <text x="400" y="536" text-anchor="middle">Solo se guarda la URL</text>
+          <text x="400" y="551" text-anchor="middle">de la publicación en el ítem</text>
+        </g>
+
+        <!-- Entradas: tarjetas con franja de color -->
+        <g font-size="12">
+          <rect x="20" y="70" width="240" height="96" rx="12" fill="#fff" stroke="#E6E7EA"/>
+          <rect x="20" y="70" width="6" height="96" rx="3" fill="#3B3FDB"/>
+          <rect x="36" y="82" width="22" height="22" rx="6" fill="#3B3FDB"/>
+          <text x="47" y="98" fill="#fff" font-weight="800" font-size="12" text-anchor="middle">A</text>
+          <text x="66" y="98" fill="#101820" font-weight="700" font-size="13">Pista generada con IA</text>
+          <text x="36" y="122" fill="#4E545C">El diseñador adjunta el MP3</text>
+          <text x="36" y="138" fill="#4E545C">en la columna «Audio de la pieza»</text>
+          <text x="36" y="157" fill="#858A91" font-family="JetBrains Mono, monospace" font-size="10">DISPARA · MONDAY, AL ADJUNTAR</text>
+
+          <rect x="20" y="214" width="240" height="96" rx="12" fill="#fff" stroke="#E6E7EA"/>
+          <rect x="20" y="214" width="6" height="96" rx="3" fill="#0E7C86"/>
+          <rect x="36" y="226" width="22" height="22" rx="6" fill="#0E7C86"/>
+          <text x="47" y="242" fill="#fff" font-weight="800" font-size="12" text-anchor="middle">B</text>
+          <text x="66" y="242" fill="#101820" font-weight="700" font-size="13">Vídeo final en Bunny</text>
+          <text x="36" y="266" fill="#4E545C">La pieza montada, con la música</text>
+          <text x="36" y="282" fill="#4E545C">que sea, lista para Zernio</text>
+          <text x="36" y="301" fill="#858A91" font-family="JetBrains Mono, monospace" font-size="10">DISPARA · MONDAY, EN «BUNNY OK»</text>
+
+          <rect x="20" y="396" width="240" height="112" rx="12" fill="#fff" stroke="#E6E7EA"/>
+          <rect x="20" y="396" width="6" height="112" rx="3" fill="#B45309"/>
+          <rect x="36" y="408" width="22" height="22" rx="6" fill="#B45309"/>
+          <text x="47" y="424" fill="#fff" font-weight="800" font-size="12" text-anchor="middle">C</text>
+          <text x="66" y="424" fill="#101820" font-weight="700" font-size="13">Ya publicada</text>
+          <text x="36" y="448" fill="#4E545C">Desde Zernio (lleva el id del ítem)</text>
+          <text x="36" y="464" fill="#4E545C">o a mano en la app: Zernio la</text>
+          <text x="36" y="480" fill="#4E545C">detecta cada 90 minutos</text>
+          <text x="36" y="499" fill="#858A91" font-family="JetBrains Mono, monospace" font-size="10">DISPARA · WEBHOOK DE ZERNIO</text>
+        </g>
+
+        <!-- Filtro -->
+        <g font-size="12">
+          <rect x="328" y="234" width="144" height="58" rx="29" fill="#F4F4F5" stroke="#E6E7EA"/>
+          <text x="400" y="258" fill="#101820" font-weight="700" text-anchor="middle">¿Ya tiene OK?</text>
+          <text x="400" y="276" fill="#858A91" text-anchor="middle" font-size="11">en «Validación música»</text>
+          <rect x="328" y="424" width="144" height="58" rx="29" fill="#F4F4F5" stroke="#E6E7EA"/>
+          <text x="400" y="448" fill="#101820" font-weight="700" text-anchor="middle">¿Ya tiene OK?</text>
+          <text x="400" y="466" fill="#858A91" text-anchor="middle" font-size="11">por el id del ítem</text>
+        </g>
+
+        <!-- ACRCloud -->
+        <g font-size="12">
+          <rect x="515" y="196" width="200" height="146" rx="14" fill="#ECECFC" stroke="#3B3FDB" stroke-width="1.5"/>
+          <text x="615" y="226" fill="#3B3FDB" font-weight="800" font-size="15" text-anchor="middle">ACRCloud</text>
+          <text x="615" y="244" fill="#5B5FA8" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10">1 PASADA POR PIEZA</text>
+          <text x="615" y="272" fill="#101820" text-anchor="middle" font-weight="600">Huella de audio (grabación)</text>
+          <text x="615" y="290" fill="#101820" text-anchor="middle" font-weight="600">+ parecido melódico (cover)</text>
+          <text x="615" y="314" fill="#4E545C" text-anchor="middle" font-size="11">Acepta archivo, URL de Bunny</text>
+          <text x="615" y="329" fill="#4E545C" text-anchor="middle" font-size="11">o enlace de TikTok e Instagram</text>
+        </g>
+
+        <!-- Regla -->
+        <g font-size="12">
+          <rect x="745" y="170" width="220" height="196" rx="14" fill="#fff" stroke="#E6E7EA"/>
+          <text x="855" y="196" fill="#101820" font-weight="700" font-size="13" text-anchor="middle">Regla, conservadora</text>
+          <line x1="761" y1="208" x2="949" y2="208" stroke="#E6E7EA"/>
+          <text x="761" y="232" fill="#4E545C">Sin coincidencia</text>
+          <rect x="905" y="219" width="44" height="18" rx="9" fill="#1E7A5A"/>
+          <text x="927" y="232" fill="#fff" font-weight="700" font-size="10" text-anchor="middle">OK</text>
+          <text x="761" y="264" fill="#4E545C">Grabación</text>
+          <rect x="878" y="251" width="71" height="18" rx="9" fill="#AD0B32"/>
+          <text x="913" y="264" fill="#fff" font-weight="700" font-size="10" text-anchor="middle">BLOQUEADA</text>
+          <text x="761" y="296" fill="#4E545C">Melodía parecida</text>
+          <rect x="878" y="283" width="71" height="18" rx="9" fill="#AD0B32"/>
+          <text x="913" y="296" fill="#fff" font-weight="700" font-size="10" text-anchor="middle">BLOQUEADA</text>
+          <text x="761" y="328" fill="#4E545C">Fallo técnico</text>
+          <rect x="899" y="315" width="50" height="18" rx="9" fill="#B45309"/>
+          <text x="924" y="328" fill="#fff" font-weight="700" font-size="10" text-anchor="middle">ERROR</text>
+          <text x="855" y="352" fill="#858A91" text-anchor="middle" font-size="11">Ante la duda, se bloquea</text>
+        </g>
+
+        <!-- Resultado -->
+        <g font-size="12">
+          <rect x="990" y="150" width="180" height="100" rx="14" fill="#fff" stroke="#E6E7EA"/>
+          <text x="1080" y="176" fill="#101820" font-weight="700" font-size="13" text-anchor="middle">Monday</text>
+          <text x="1080" y="198" fill="#4E545C" text-anchor="middle" font-size="11">Columna «Validación música»</text>
+          <text x="1080" y="214" fill="#4E545C" text-anchor="middle" font-size="11">y update en el ítem: título,</text>
+          <text x="1080" y="230" fill="#4E545C" text-anchor="middle" font-size="11">artista y qué hacer</text>
+
+          <rect x="990" y="290" width="180" height="100" rx="14" fill="#fff" stroke="#E6E7EA"/>
+          <text x="1080" y="316" fill="#101820" font-weight="700" font-size="13" text-anchor="middle">Discord #avisos-n8n</text>
+          <text x="1080" y="338" fill="#4E545C" text-anchor="middle" font-size="11">Solo si Bloqueada o Error.</text>
+          <text x="1080" y="354" fill="#4E545C" text-anchor="middle" font-size="11">En el camino C, con el enlace</text>
+          <text x="1080" y="370" fill="#4E545C" text-anchor="middle" font-size="11">para retirar la publicación</text>
+        </g>
+      </svg>
+      <figcaption>
+        <span>Un solo workflow de n8n con tres disparos; no toca las redes.</span>
+        <span class="leg"><span class="sw" style="background:var(--a)"></span>Antes de montar</span>
+        <span class="leg"><span class="sw" style="background:var(--b)"></span>Antes de publicar</span>
+        <span class="leg"><span class="sw" style="background:var(--c)"></span>Después de publicar</span>
+      </figcaption>
+    </figure>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <p class="n">Caminos</p>
+      <h2>Qué cubre cada uno</h2>
+      <ul>
+        <li><span class="path pa">A</span><b>Aviso temprano.</b> Si la pista IA se parece a algo, el diseñador la regenera antes de montar nada.</li>
+        <li><span class="path pb">B</span><b>Todo lo que pasa por Zernio</b>, venga la música de donde venga: IA, librería, voz o ambiente.</li>
+        <li><span class="path pc">C</span><b>Lo publicado a mano</b> con sonidos de la app: se comprueba en menos de dos horas y se retira si salta.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <p class="n">Requisitos</p>
+      <h2>Qué hace falta</h2>
+      <ul>
+        <li><b>Monday</b>, por Content Hub: «Audio de la pieza» (archivo), «Validación música» (Validando · OK · Bloqueada · Error) y «Etiqueta IA puesta» (casilla manual).</li>
+        <li><b>Zernio</b>: enviar el id del ítem como <code>externalId</code> y activar un webhook de publicación. Una línea por workflow.</li>
+        <li><b>ACRCloud</b>: cuenta en pago por uso y un contenedor con huella y covers. Unos 200 análisis al mes, del orden de un euro.</li>
+        <li><b>Credenciales en n8n</b>: Monday, ACRCloud Console API y Discord.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <p class="n">Después del piloto</p>
+      <h2>Fase 2</h2>
+      <ul>
+        <li>Columna «Origen de la música» que rellena el diseñador: IA, librería con licencia, librería de la app, sin música.</li>
+        <li>Estado nuevo <span class="pill p-rev">Revisar</span> para lo que no se decide solo: librería con licencia por confirmar, sonido de la app para otra red.</li>
+        <li>Reglas por red: TikTok comercial solo en TikTok; biblioteca de Instagram y Meta, no.</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer>
+    <span>Piloto en el Content Hub de Editorial Planeta. No se activa en más Content Hubs hasta el OK de sb.</span>
+    <span class="mono">sb · música · v2</span>
+  </footer>
+</main>
+</body>
+</html>
