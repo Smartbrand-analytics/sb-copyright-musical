@@ -8,6 +8,7 @@ Qué hay aquí, cómo se genera y cómo se pone en marcha en un Content Hub. Dis
 - `sb_Musica_validacion.json`: el workflow común «sb · Música · validación». Se importa una vez y sirve para todos los hubs.
 - `paso_musica_bunny.json`: el paso de música que se pega dentro del workflow de Bunny del hub (el del validador o el de programar).
 - `../tests/test_musica.js`: pruebas simuladas de los nodos (sin tocar ACRCloud, Monday ni Discord).
+- `../scripts/prueba_acrcloud.py`: la primera prueba real con ACRCloud sin n8n (crear el contenedor, mandar los seis audios y ver qué decidiría el workflow con el mismo criterio). Token en la variable de entorno `ACRCLOUD_TOKEN`; con `--simular` funciona sin red.
 
 Cada cambio se regenera y se prueba antes de importar:
 
@@ -43,6 +44,21 @@ Pasos:
 5. Probar con una pieza real en «Por Validar Cliente»: una con música libre (sigue como hoy) y otra con una canción comercial (queda en «Música NO OK», con nota y aviso).
 
 Para otro hub: cambiar `hub` en `config.json` (nombre, tablero, columna de estado, workflow de Bunny), regenerar y repetir los pasos 2 a 5. Si el hub programa por Zernio, el mismo paso se pega también en su «Workflow Monday-Bunny» (ítems en «Listo para programar»).
+
+## Primera prueba real (seis audios)
+Con el token de la consola en el entorno:
+
+```bash
+ACRCLOUD_TOKEN=… python3 scripts/prueba_acrcloud.py --crear-contenedor
+```
+
+```bash
+ACRCLOUD_TOKEN=… python3 scripts/prueba_acrcloud.py --contenedor ID --url https://…/pieza1.mp4 --archivo /ruta/pista.mp3
+```
+
+Conviene que entre los seis haya: una pista de Magnific, una de Epidemic vía Veed, una canción comercial, una versión o cover, un vídeo sin música y uno con música muy corta. Con el resultado se ajustan `umbralScore`, `duracionMinimaSeg` y `listaBlancaSellos` en `config.json`, se regenera y se vuelve a pasar `node tests/test_musica.js`.
+
+Si el nodo «Música · comprobar» pide un mapeo de entradas al elegir el workflow, dejarlo en «Accept all data» (el workflow común recibe los items tal cual).
 
 ## Pendiente de la primera prueba real
 - Confirmar que ACRCloud descarga las URL de Bunny tal cual (llevan `?v=…`).
