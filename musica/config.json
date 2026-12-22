@@ -2,7 +2,8 @@
   "nombreWorkflow": "sb · Música IA · validación",
   "webhook": {
     "ruta": "musica-validacion",
-    "token": "pWi4pOuV_9b0MkMGglMx0cKd"
+    "token": "",
+    "nota": "El token va en n8n como variable de entorno MUSICA_WEBHOOK_TOKEN o en la credencial; nunca en este archivo (repositorio público)."
   },
   "monday": {
     "boardId": 1846430094,
