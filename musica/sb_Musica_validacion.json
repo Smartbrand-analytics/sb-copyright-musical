@@ -1,0 +1,504 @@
+{
+ "name": "sb · Música · validación",
+ "nodes": [
+  {
+   "parameters": {
+    "inputSource": "passthrough"
+   },
+   "id": "c770391c-e1d7-42dd-a05d-40ffeab4b2d2",
+   "name": "Lanzado desde el workflow de Bunny",
+   "type": "n8n-nodes-base.executeWorkflowTrigger",
+   "typeVersion": 1.1,
+   "position": [
+    0,
+    200
+   ]
+  },
+  {
+   "parameters": {},
+   "id": "3e472971-f3cf-4010-a514-d11e209ca490",
+   "name": "Prueba manual",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    420
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "\n// Solo para probar a mano: cambia la URL por un vídeo público (Bunny) y ejecuta el workflow.\nreturn [{ json: { mondayBoardId: '1846430094', mondayItemId: '0', mondayItemName: 'Prueba manual', urlsVideo: ['https://CAMBIAR-POR-UN-VIDEO.mp4'] } }];\n"
+   },
+   "id": "431988dc-ea58-4bf0-9a07-bf4e79baba7b",
+   "name": "Entrada de prueba",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    420
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "\n// Una entrada por ítem de Monday: { mondayBoardId, mondayItemId, mondayItemName?, urlsVideo: [...] } (o urlVideo suelto).\n// Sale un item por vídeo a comprobar; los ítems sin vídeo salen ya resueltos como OK. _idx guarda el orden de entrada.\nconst CFG = {\"acrcloud\": {\"host\": \"https://api-eu-west-1.acrcloud.com\", \"containerId\": \"\", \"umbralScore\": 80, \"duracionMinimaSeg\": 5, \"listaBlancaSellos\": [\"Epidemic Sound\"]}, \"espera\": {\"segundos\": 20, \"maxIntentos\": 15}, \"video\": {\"extensiones\": [\"mp4\", \"mov\", \"m4v\", \"webm\"]}};\nconst ext = u => ((u || '').split('?')[0].split('#')[0].split('.').pop() || '').toLowerCase();\nconst esVideo = u => CFG.video.extensiones.includes(ext(u));\nif (!CFG.acrcloud.containerId) throw new Error('Música: falta acrcloud.containerId en el nodo Config (musica/config.json)');\nconst out = [];\n$input.all().forEach((it, i) => {\n  const j = it.json || {};\n  const urls = Array.isArray(j.urlsVideo) ? j.urlsVideo : (j.urlVideo ? [j.urlVideo] : []);\n  const videos = urls.map(u => String(u || '').trim()).filter(Boolean).filter(esVideo);\n  const base = { ...j, _idx: i, mondayItemId: String(j.mondayItemId || ''), mondayItemName: j.mondayItemName || '' };\n  if (!base.mondayItemId) throw new Error('Música: falta mondayItemId en la entrada ' + (i + 1));\n  if (!videos.length) { out.push({ json: { ...base, hayVideo: false, urlVideo: '', musica: 'OK', detalle: 'Sin vídeo: no hay música que comprobar' } }); return; }\n  for (const u of videos) {\n    const nombre = decodeURIComponent(u.split('?')[0].split('/').pop() || 'video');\n    out.push({ json: { ...base, hayVideo: true, urlVideo: u, nombreVideo: nombre,\n      _urlEnviar: CFG.acrcloud.host.replace(/\\/$/, '') + '/api/fs-containers/' + CFG.acrcloud.containerId + '/files',\n      _cuerpo: { data_type: 'audio_url', url: u, name: base.mondayItemId + '_' + nombre } } });\n  }\n});\nreturn out;\n"
+   },
+   "id": "e1bdc973-9437-4ff3-addd-b0fedb4f331e",
+   "name": "Preparar",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    460,
+    200
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "version": 2,
+      "caseSensitive": true,
+      "typeValidation": "loose"
+     },
+     "combinator": "and",
+     "conditions": [
+      {
+       "id": "74c3205d-d66c-4238-8f24-19ee884344af",
+       "leftValue": "={{ $json.hayVideo }}",
+       "rightValue": true,
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "99d82f09-10be-4ca1-9653-29f50d69c4db",
+   "name": "¿Hay vídeo?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    680,
+    200
+   ]
+  },
+  {
+   "parameters": {
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpBearerAuth",
+    "options": {
+     "response": {
+      "response": {
+       "responseFormat": "json"
+      }
+     },
+     "timeout": 60000
+    },
+    "method": "POST",
+    "url": "={{ $json._urlEnviar }}",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json._cuerpo) }}"
+   },
+   "id": "bc766704-91de-408a-8cd5-617c0b591784",
+   "name": "ACRCloud · enviar URL",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    900,
+    100
+   ],
+   "onError": "continueRegularOutput",
+   "alwaysOutputData": true
+  },
+  {
+   "parameters": {
+    "jsCode": "\n// Respuesta de ACRCloud al enviar la URL: { data: { id, state: 0, ... } }. Guarda el id para ir a buscar el resultado.\nconst CFG = {\"acrcloud\": {\"host\": \"https://api-eu-west-1.acrcloud.com\", \"containerId\": \"\", \"umbralScore\": 80, \"duracionMinimaSeg\": 5, \"listaBlancaSellos\": [\"Epidemic Sound\"]}, \"espera\": {\"segundos\": 20, \"maxIntentos\": 15}, \"video\": {\"extensiones\": [\"mp4\", \"mov\", \"m4v\", \"webm\"]}};\nconst ctx = $('¿Hay vídeo?').item.json;\nconst r = $json || {};\nconst id = r.data && r.data.id;\nif (!id) return { json: { ...ctx, acrFileId: '', _listo: true, estado: -9, resultados: null, detalle: 'ACRCloud no aceptó la URL: ' + JSON.stringify(r).slice(0, 300) } };\nreturn { json: { ...ctx, acrFileId: id, _listo: false, _urlResultado: CFG.acrcloud.host.replace(/\\/$/, '') + '/api/fs-containers/' + CFG.acrcloud.containerId + '/files/' + id } };\n",
+    "mode": "runOnceForEachItem"
+   },
+   "id": "198b9e9b-e421-4280-885c-73dcd1412497",
+   "name": "Anotar envío",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1120,
+    100
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "version": 2,
+      "caseSensitive": true,
+      "typeValidation": "loose"
+     },
+     "combinator": "and",
+     "conditions": [
+      {
+       "id": "d72a28d6-4426-4f03-be04-3d4bdf3be51f",
+       "leftValue": "={{ $json._listo }}",
+       "rightValue": true,
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "0bccc906-479e-4172-8706-b10214b525f1",
+   "name": "¿Resuelto al enviar?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1340,
+    100
+   ]
+  },
+  {
+   "parameters": {
+    "amount": 20
+   },
+   "id": "42658fce-da3a-42ac-ae33-0524b7b20d81",
+   "name": "Esperar",
+   "type": "n8n-nodes-base.wait",
+   "typeVersion": 1.1,
+   "position": [
+    1560,
+    200
+   ],
+   "webhookId": "cb17cb9d-fb80-4549-b240-ac472885fe0d"
+  },
+  {
+   "parameters": {
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpBearerAuth",
+    "options": {
+     "response": {
+      "response": {
+       "responseFormat": "json"
+      }
+     },
+     "timeout": 60000
+    },
+    "method": "GET",
+    "url": "={{ $json._urlResultado }}",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "Accept",
+       "value": "application/json"
+      }
+     ]
+    }
+   },
+   "id": "706a8ae2-e85f-4492-a31b-4d3f4f3170ec",
+   "name": "ACRCloud · resultado",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1780,
+    200
+   ],
+   "onError": "continueRegularOutput",
+   "alwaysOutputData": true
+  },
+  {
+   "parameters": {
+    "jsCode": "\n// Resultado de ACRCloud: { data: [{ state, results }] }. state 0 = aún procesando (vuelve a esperar), 1 = hay resultados,\n// -1 = sin coincidencias, -2 = el archivo no tiene audio válido, -3 = no se pudo descargar. Tras maxIntentos se da por ERROR.\nconst CFG = {\"acrcloud\": {\"host\": \"https://api-eu-west-1.acrcloud.com\", \"containerId\": \"\", \"umbralScore\": 80, \"duracionMinimaSeg\": 5, \"listaBlancaSellos\": [\"Epidemic Sound\"]}, \"espera\": {\"segundos\": 20, \"maxIntentos\": 15}, \"video\": {\"extensiones\": [\"mp4\", \"mov\", \"m4v\", \"webm\"]}};\nconst ctx = $('Anotar envío').item.json;\nconst intento = (typeof $runIndex === 'number' ? $runIndex : 0) + 1;\nconst r = $json || {};\nconst d = Array.isArray(r.data) ? r.data[0] : (r.data || r);\nconst estado = d && typeof d.state === 'number' ? d.state : null;\nif (estado === 0 || estado === null) {\n  if (intento >= CFG.espera.maxIntentos) return { json: { ...ctx, _listo: true, estado: -8, resultados: null, detalle: 'ACRCloud no terminó en ' + (CFG.espera.maxIntentos * CFG.espera.segundos) + ' s' } };\n  return { json: { ...ctx, _listo: false, intento } };\n}\nreturn { json: { ...ctx, _listo: true, estado, resultados: (d && d.results) || null, duracion: d && d.duration } };\n",
+    "mode": "runOnceForEachItem"
+   },
+   "id": "ee256b11-0a76-4ce8-8e34-13f670890a1b",
+   "name": "Comprobar estado",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2000,
+    200
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "version": 2,
+      "caseSensitive": true,
+      "typeValidation": "loose"
+     },
+     "combinator": "and",
+     "conditions": [
+      {
+       "id": "f43a5779-5dd0-4c56-8556-a7c516cc187a",
+       "leftValue": "={{ $json._listo }}",
+       "rightValue": true,
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "494d50ac-74d8-47b6-8336-9bcc2feb79c1",
+   "name": "¿Listo?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    2220,
+    200
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "\n// Decide por vídeo: OK, NO OK o ERROR. NO OK si hay una canción reconocida con score ≥ umbral y duración ≥ mínima,\n// o una coincidencia de melodía (cover) con duración ≥ mínima. Los sellos de la lista blanca (Epidemic Sound) se dan por buenos.\nconst CFG = {\"acrcloud\": {\"host\": \"https://api-eu-west-1.acrcloud.com\", \"containerId\": \"\", \"umbralScore\": 80, \"duracionMinimaSeg\": 5, \"listaBlancaSellos\": [\"Epidemic Sound\"]}, \"espera\": {\"segundos\": 20, \"maxIntentos\": 15}, \"video\": {\"extensiones\": [\"mp4\", \"mov\", \"m4v\", \"webm\"]}};\nconst j = $json;\nconst nombreDe = x => Array.isArray(x) ? x.map(a => a && a.name).filter(Boolean).join(', ') : '';\nconst describir = res => `«${res.title || '?'}» de ${nombreDe(res.artists) || '?'}` + (res.label ? ` (${res.label})` : '');\nconst enListaBlanca = res => CFG.acrcloud.listaBlancaSellos.some(s => (res.label || '').toLowerCase().includes(s.toLowerCase()));\nconst salida = (musica, detalle, cancion) => ({ json: { ...j, musica, detalle, cancion: cancion || null } });\n\nif (j.estado === -1) return salida('OK', 'ACRCloud no reconoce ninguna canción');\nif (j.estado === -2) return salida('OK', 'El vídeo no tiene audio que analizar');\nif (j.estado === -3) return salida('ERROR', 'ACRCloud no pudo descargar el vídeo: ' + j.urlVideo);\nif (j.estado !== 1) return salida('ERROR', j.detalle || ('ACRCloud devolvió el estado ' + j.estado));\n\nconst R = j.resultados || {};\nconst min = CFG.acrcloud.duracionMinimaSeg;\nconst huellas = (R.music || []).filter(m => m && m.result && (m.result.score || 0) >= CFG.acrcloud.umbralScore && (m.played_duration || 0) >= min);\nconst melodias = (R.cover_songs || []).filter(m => m && m.result && (m.played_duration || 0) >= min);\nconst todas = [...huellas.map(m => ({ ...m, tipo: 'huella' })), ...melodias.map(m => ({ ...m, tipo: 'melodía' }))];\nif (!todas.length) return salida('OK', 'Sin coincidencias relevantes (hay ' + ((R.music || []).length + (R.cover_songs || []).length) + ' por debajo del umbral)');\nconst malas = todas.filter(m => !enListaBlanca(m.result));\nif (!malas.length) return salida('OK', 'Sello en lista blanca: ' + describir(todas[0].result));\nconst peor = malas.sort((a, b) => (b.played_duration || 0) - (a.played_duration || 0))[0];\nconst res = peor.result;\nconst cancion = { titulo: res.title || '', artista: nombreDe(res.artists), sello: res.label || '', score: res.score || null, segundos: Math.round(peor.played_duration || 0), tipo: peor.tipo, isrc: (res.external_ids || {}).isrc || '' };\nreturn salida('NO OK', `Suena ${describir(res)} durante ${cancion.segundos} s (${peor.tipo}` + (res.score ? `, score ${res.score}` : '') + ')', cancion);\n",
+    "mode": "runOnceForEachItem"
+   },
+   "id": "10d3a0c2-a437-4491-b79f-7ba4d1f4a4bb",
+   "name": "Evaluar",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2460,
+    100
+   ]
+  },
+  {
+   "parameters": {},
+   "id": "2dc7324b-aa5c-4089-87f4-831bb37afbfe",
+   "name": "Unir",
+   "type": "n8n-nodes-base.merge",
+   "typeVersion": 3.2,
+   "position": [
+    2700,
+    200
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "\n// Junta las dos ramas (sin vídeo y evaluados) y devuelve UN item por entrada, en el orden de entrada.\n// El resultado del ítem es el peor de sus vídeos: NO OK > ERROR > OK. Conserva los campos de entrada para el workflow que llama.\nconst orden = ['OK', 'ERROR', 'NO OK'];\nconst porIdx = {};\nfor (const it of $input.all()) {\n  const j = it.json;\n  if (j._idx === undefined) continue;\n  const g = porIdx[j._idx] = porIdx[j._idx] || { ...j, videos: [] };\n  g.videos.push({ url: j.urlVideo || '', musica: j.musica, detalle: j.detalle, cancion: j.cancion || null });\n  if (orden.indexOf(j.musica) > orden.indexOf(g.musica)) { g.musica = j.musica; g.detalle = j.detalle; g.cancion = j.cancion || null; }\n}\nreturn Object.keys(porIdx).map(Number).sort((a, b) => a - b).map(i => {\n  const g = porIdx[i];\n  const { _idx, _urlEnviar, _cuerpo, _urlResultado, _listo, hayVideo, urlVideo, nombreVideo, estado, resultados, intento, duracion, ...resto } = g;\n  return { json: { ...resto, musica: g.musica, detalle: g.detalle, cancion: g.cancion || null, videos: g.videos } };\n});\n"
+   },
+   "id": "70b0b672-ba86-4c46-91e9-6a38f86829c9",
+   "name": "Resultado",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2920,
+    200
+   ]
+  },
+  {
+   "parameters": {
+    "content": "## sb · Música · validación\n\nWorkflow común para todos los hubs. Lo llama el paso de música de cada «Workflow Bunny» (validador o programar) con un item por ítem de Monday: `{ mondayBoardId, mondayItemId, mondayItemName, urlsVideo: [URL en Bunny…] }` más los campos que quiera conservar.\n\nPor cada vídeo: manda la URL a ACRCloud (File Scanning, `audio_url`), espera el resultado y decide. Devuelve **un item por entrada, en el mismo orden**, con los campos de entrada más `musica` (OK · NO OK · ERROR), `detalle`, `cancion` y `videos`.\n\n- NO OK: canción reconocida con score ≥ 80 y ≥ 5 s, o coincidencia de melodía ≥ 5 s. Sellos en lista blanca (Epidemic Sound) → OK.\n- Sin vídeo, sin coincidencias o sin audio → OK.\n- No se pudo descargar o ACRCloud no termina en 300 s → ERROR.\n\n**Credenciales al importar**\n- Nodos «ACRCloud ·» → Bearer Auth **«ACRCloud Console API»** (token de la consola de ACRCloud).\n\n**Antes de activar**: rellenar `acrcloud.containerId` en `musica/config.json` y regenerar con `python3 musica/gen_musica.py` (o editarlo en los nodos Code). No escribe en Monday ni en Discord: eso lo hace el paso de música del workflow que llama.",
+    "height": 620,
+    "width": 600
+   },
+   "id": "56c4036f-a288-44be-9a9b-038a5e124e55",
+   "name": "Léeme",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    0,
+    -560
+   ]
+  }
+ ],
+ "connections": {
+  "Lanzado desde el workflow de Bunny": {
+   "main": [
+    [
+     {
+      "node": "Preparar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prueba manual": {
+   "main": [
+    [
+     {
+      "node": "Entrada de prueba",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Entrada de prueba": {
+   "main": [
+    [
+     {
+      "node": "Preparar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Preparar": {
+   "main": [
+    [
+     {
+      "node": "¿Hay vídeo?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Hay vídeo?": {
+   "main": [
+    [
+     {
+      "node": "ACRCloud · enviar URL",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Unir",
+      "type": "main",
+      "index": 1
+     }
+    ]
+   ]
+  },
+  "ACRCloud · enviar URL": {
+   "main": [
+    [
+     {
+      "node": "Anotar envío",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Anotar envío": {
+   "main": [
+    [
+     {
+      "node": "¿Resuelto al enviar?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Resuelto al enviar?": {
+   "main": [
+    [
+     {
+      "node": "Evaluar",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Esperar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Esperar": {
+   "main": [
+    [
+     {
+      "node": "ACRCloud · resultado",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "ACRCloud · resultado": {
+   "main": [
+    [
+     {
+      "node": "Comprobar estado",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Comprobar estado": {
+   "main": [
+    [
+     {
+      "node": "¿Listo?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Listo?": {
+   "main": [
+    [
+     {
+      "node": "Evaluar",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Esperar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Evaluar": {
+   "main": [
+    [
+     {
+      "node": "Unir",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Unir": {
+   "main": [
+    [
+     {
+      "node": "Resultado",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "callerPolicy": "workflowsFromSameOwner"
+ },
+ "active": false
+}

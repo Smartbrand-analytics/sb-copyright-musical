@@ -1,0 +1,228 @@
+{
+ "name": "Paso de música · Editorial Planeta",
+ "nodes": [
+  {
+   "parameters": {
+    "jsCode": "\n// Entrada: la salida de «Clasificar y agrupar URLs» (un item por ítem de Monday: mondayItemId, mondayBoardId, urlBunnyMedia, urlBunnyThumbnail).\n// Saca las URL de vídeo de urlBunnyMedia y un nombre legible de la carpeta de Bunny. El resto de campos pasa tal cual.\nconst CFG = {\"acrcloud\": {\"host\": \"https://api-eu-west-1.acrcloud.com\", \"containerId\": \"\", \"umbralScore\": 80, \"duracionMinimaSeg\": 5, \"listaBlancaSellos\": [\"Epidemic Sound\"]}, \"espera\": {\"segundos\": 20, \"maxIntentos\": 15}, \"video\": {\"extensiones\": [\"mp4\", \"mov\", \"m4v\", \"webm\"]}};\nconst ext = u => ((u || '').split('?')[0].split('.').pop() || '').toLowerCase();\nreturn $input.all().map(it => {\n  const j = it.json;\n  const urls = String(j.urlBunnyMedia || '').split(',').map(s => s.trim()).filter(Boolean);\n  const urlsVideo = urls.filter(u => CFG.video.extensiones.includes(ext(u)));\n  const partes = (urls[0] || '').split('?')[0].split('/');\n  const mondayItemName = j.mondayItemName || (partes.length > 2 ? decodeURIComponent(partes[partes.length - 2]) : '');\n  return { json: { ...j, mondayItemName, urlsVideo } };\n});\n"
+   },
+   "id": "b7e594fb-0006-4e51-80f9-147e3405811f",
+   "name": "Música · preparar",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "",
+     "cachedResultName": "sb · Música · validación"
+    },
+    "options": {
+     "waitForSubWorkflow": true
+    }
+   },
+   "id": "60705065-32c3-493d-8e5e-5d997bf6c724",
+   "name": "Música · comprobar",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    220,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "version": 2,
+      "caseSensitive": true,
+      "typeValidation": "loose"
+     },
+     "combinator": "and",
+     "conditions": [
+      {
+       "id": "bf0e26eb-16c5-4214-9e1d-672c39243afa",
+       "leftValue": "={{ $json.musica === 'OK' }}",
+       "rightValue": true,
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "fa62c7d2-87c0-4419-ba02-e9087a75e0be",
+   "name": "¿Música OK?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    440,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "\n// Música NO OK o ERROR: una sola mutation en Monday. NO OK → «Estatus interno» = «Música NO OK» + nota en el ítem.\n// ERROR → solo la nota (el ítem se queda en su estado y se reintenta en el siguiente pase). Ni URL ni avance de estado.\nconst COL_ESTADO = 'estatus_interno__1', ETIQUETA_NO_OK = 'Música NO OK', HUB = 'Editorial Planeta';\nreturn $input.all().map(it => {\n  const j = it.json;\n  const itemId = String(j.mondayItemId || '').replace(/\\D/g, '');\n  const boardId = String(j.mondayBoardId || '').replace(/\\D/g, '');\n  if (!itemId || !boardId) throw new Error('Música: falta mondayItemId o mondayBoardId');\n  const noOk = j.musica === 'NO OK';\n  const c = j.cancion || {};\n  const lineas = noOk\n    ? ['🎵 Música NO OK (control de copyright)', j.detalle || '', c.isrc ? 'ISRC ' + c.isrc : '', '', 'Hay que cambiar la música de la pieza y volver a ponerla en el estado anterior.']\n    : ['🎵 Música sin comprobar (control de copyright)', j.detalle || '', '', 'El ítem se queda como está; se vuelve a intentar en el siguiente pase. Si se repite, avisar a Josu.'];\n  const cuerpo = lineas.filter((l, i, a) => l !== '' || (i > 0 && a[i - 1] !== '')).join('\\n');\n  const estado = noOk ? `e: change_simple_column_value(board_id: ${boardId}, item_id: ${itemId}, column_id: ${JSON.stringify(COL_ESTADO)}, value: ${JSON.stringify(ETIQUETA_NO_OK)}) { id } ` : '';\n  const query = `mutation { ${estado}u: create_update(item_id: ${itemId}, body: ${JSON.stringify(cuerpo)}) { id } }`;\n  const enlace = `https://smartbrand-sb.monday.com/boards/${boardId}/pulses/${itemId}`;\n  const aviso = (noOk ? `🎵 **Música NO OK** · ${HUB} · «${j.mondayItemName || itemId}»` : `⚠️ **Música sin comprobar** · ${HUB} · «${j.mondayItemName || itemId}»`) + `\\n${j.detalle || ''}\\n${enlace}`;\n  return { json: { ...j, noOk, graphqlQuery: { query }, aviso, enlaceMonday: enlace } };\n});\n"
+   },
+   "id": "e35588a2-5ad3-45ae-9f42-f9e65d6c043c",
+   "name": "Música · preparar NO OK",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    660,
+    200
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://api.monday.com/v2",
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "mondayComApi",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "API-Version",
+       "value": "2024-10"
+      }
+     ]
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ $json.graphqlQuery }}",
+    "options": {}
+   },
+   "id": "37fa72e3-9be7-4283-8f94-ff63dd8f176b",
+   "name": "Música · escribir en Monday",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    880,
+    200
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "\n// Comprueba que Monday aceptó la escritura; si no, para el workflow (el error llega al workflow de errores).\nconst prev = $('Música · preparar NO OK').item.json;\nconst r = $json || {};\nif (r.errors) throw new Error('Música: Monday rechazó la escritura del ítem ' + prev.mondayItemId + ': ' + JSON.stringify(r.errors));\nif (!r.data || !r.data.u || !r.data.u.id) throw new Error('Música: Monday no confirmó la nota del ítem ' + prev.mondayItemId);\nif (prev.noOk && !(r.data.e && r.data.e.id)) throw new Error('Música: Monday no confirmó el estado del ítem ' + prev.mondayItemId);\nreturn { json: { ...prev, escrito: true } };\n",
+    "mode": "runOnceForEachItem"
+   },
+   "id": "e4399d81-5109-4691-a4ed-010a88399a39",
+   "name": "Música · comprobar escritura",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1100,
+    200
+   ]
+  },
+  {
+   "parameters": {
+    "authentication": "webhook",
+    "content": "={{ $json.aviso }}",
+    "options": {}
+   },
+   "id": "6cb8c2e4-ee76-4aaa-b278-345bfc758b09",
+   "name": "Música · avisar en Discord",
+   "type": "n8n-nodes-base.discord",
+   "typeVersion": 2,
+   "position": [
+    1320,
+    200
+   ],
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "content": "## Paso de música · Editorial Planeta (EP - Workflow Bunny Validación)\n\nPegar estos nodos en el workflow de Bunny y hacer **dos conexiones a mano**:\n1. «Clasificar y agrupar URLs» → «Música · preparar» (quitar la conexión directa que va a «Preparar cambios para Monday»).\n2. «¿Música OK?» salida **true** → «Preparar cambios para Monday».\n\nCon música OK todo sigue como hoy. Con NO OK no se escriben las URL ni avanza el estado: «estatus_interno__1» pasa a **«Música NO OK»** (la etiqueta tiene que existir), nota en el ítem y aviso en Discord. Con ERROR (no se pudo comprobar) solo nota y aviso; el ítem se queda como está y se reintenta en el siguiente pase.\n\n**Al pegar**\n- «Música · comprobar» → elegir el workflow «sb · Música · validación».\n- «Música · escribir en Monday» → credencial monday.com API.\n- «Música · avisar en Discord» → credencial Discord Webhook **«Discord #avisos-n8n»**.",
+    "height": 440,
+    "width": 640
+   },
+   "id": "afabff68-3693-40e4-a259-c018e2934f1b",
+   "name": "Léeme",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    0,
+    -420
+   ]
+  }
+ ],
+ "connections": {
+  "Música · preparar": {
+   "main": [
+    [
+     {
+      "node": "Música · comprobar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Música · comprobar": {
+   "main": [
+    [
+     {
+      "node": "¿Música OK?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Música OK?": {
+   "main": [
+    [],
+    [
+     {
+      "node": "Música · preparar NO OK",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Música · preparar NO OK": {
+   "main": [
+    [
+     {
+      "node": "Música · escribir en Monday",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Música · escribir en Monday": {
+   "main": [
+    [
+     {
+      "node": "Música · comprobar escritura",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Música · comprobar escritura": {
+   "main": [
+    [
+     {
+      "node": "Música · avisar en Discord",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ }
+}

@@ -9,7 +9,7 @@
 - Comprobado en n8n el 22-12: todos los procesos actuales consultan Monday por horario (ninguno usa webhook de Monday) y filtran por «Estatus interno». Editorial Planeta tiene validador pero no workflow Monday→Zernio: el piloto cubre «antes del validador»; «antes de programar» se prueba en otro hub (PDL o Daitsu) al replicar.
 - Orden de construcción: clave y contenedor de ACRCloud (Josu) → primera comprobación real con seis audios y umbrales → workflow común + paso en «EP - Workflow Bunny Validación» → piloto en Planeta → ruta C (Zernio, lo publicado en la app) → resto de Content Hubs → ruta opcional de la pista suelta.
 - Esquema del proceso (v2, estilo corporativo) y configuración inicial hechos (16-12). Reunión con Marc y Enric el 16-12: la ruta principal es el vídeo final (B); la pista IA (A) es opcional; TikTok solo con música IA propia; etiquetado IA como paso aparte.
-- Sin construir: workflow común de validación en n8n (ACRCloud), paso en los workflows de Bunny, etiqueta «Música NO OK», aviso en Discord.
+- **Construido el 22-12 (sin importar aún):** generador `musica/gen_musica.py`, workflow común `musica/sb_Musica_validacion.json`, paso para el workflow de Bunny `musica/paso_musica_bunny.json`, pruebas simuladas `tests/test_musica.js` (todas en verde) y `musica/README.md` con la puesta en marcha. Falta: clave y contenedor de ACRCloud, etiqueta «Música NO OK», credenciales en n8n, importar y probar con piezas reales.
 
 ## Pendiente
 - El token del webhook ya no está en el repo (es público): se guarda en n8n.

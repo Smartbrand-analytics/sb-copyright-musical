@@ -1,57 +1,28 @@
 {
-  "nombreWorkflow": "sb · Música IA · validación",
-  "webhook": {
-    "ruta": "musica-validacion",
-    "token": "",
-    "nota": "El token va en n8n como variable de entorno MUSICA_WEBHOOK_TOKEN o en la credencial; nunca en este archivo (repositorio público)."
-  },
-  "monday": {
-    "boardId": 1846430094,
-    "nombreTablero": "Editorial Planeta // Content Hub",
-    "columnas": {
-      "musica": {
-        "titulo": "Música IA",
-        "id": ""
-      },
-      "validacion": {
-        "titulo": "Validación música",
-        "id": ""
-      },
-      "etiquetaIA": {
-        "titulo": "Etiqueta IA puesta",
-        "id": ""
-      }
-    },
-    "etiquetas": {
-      "validando": "Validando",
-      "ok": "OK",
-      "bloqueada": "Bloqueada",
-      "error": "Error"
-    }
+  "nombreWorkflow": "sb · Música · validación",
+  "hub": {
+    "nombre": "Editorial Planeta",
+    "boardId": "1846430094",
+    "columnaEstado": "estatus_interno__1",
+    "etiquetaNoOk": "Música NO OK",
+    "workflowBunny": "EP - Workflow Bunny Validación"
   },
   "acrcloud": {
     "host": "https://api-eu-west-1.acrcloud.com",
     "containerId": "",
-    "umbralGrabacion": 0,
-    "umbralMelodia": 0
+    "umbralScore": 80,
+    "duracionMinimaSeg": 5,
+    "listaBlancaSellos": ["Epidemic Sound"]
   },
   "espera": {
     "segundos": 20,
     "maxIntentos": 15
   },
-  "audio": {
-    "extensiones": [
-      "mp3",
-      "wav",
-      "m4a",
-      "aac",
-      "ogg",
-      "flac",
-      "aif",
-      "aiff"
-    ]
+  "video": {
+    "extensiones": ["mp4", "mov", "m4v", "webm"]
   },
   "aviso": {
     "canal": "#avisos-n8n"
-  }
+  },
+  "nota": "Sin secretos aquí (repositorio público): la clave de ACRCloud y el webhook de Discord van como credenciales de n8n. containerId se rellena cuando Josu cree el contenedor."
 }
