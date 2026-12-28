@@ -28,3 +28,6 @@
 
 ## 16-12-2026 · Josu
 - Configuración inicial del workflow (`musica/config.json`), esquema visual v2 con estilo corporativo y acta de la reunión con Marc y Enric.
+
+## 28-12
+- Reunión Social + Marc + Josu sobre el protocolo de música (acta en `musica/reunion_2026-12-28.md`). Cambia lo acordado el 22-12 en dos puntos: el registro de la fuente de cada canción entra en el flujo (lo pide el equipo legal de un cliente), y el NO OK se cotejará contra ese registro en vez de ser automático, porque las bibliotecas de Meta, TikTok y CapCut tienen canciones comerciales que ACRCloud reconoce. Epidemic vía Veed, dudoso (Veed exige editar todo en Veed). Decisión final pendiente de Social y Marc; el generador no se toca hasta entonces.
